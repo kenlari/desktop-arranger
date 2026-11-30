@@ -10,6 +10,7 @@ from __future__ import annotations
 import math
 import queue
 import threading
+import time
 import tkinter as tk
 from collections import Counter
 from pathlib import Path
@@ -266,6 +267,9 @@ class App:
 
         self.messages: queue.Queue[tuple[str, object]] = queue.Queue()
         self.busy = False
+        self._progress_target = 0.0
+        self._progress_value = 0.0
+        self._progress_started = 0.0
         self.files_only = tk.BooleanVar(value=False)
         self.rename_duplicates = tk.BooleanVar(value=False)
         self.folder = tk.StringVar(value=str(default_desktop()))
@@ -357,7 +361,12 @@ class App:
         self.button.pack(padx=30, pady=(4, 6))
 
         self.progress = ttk.Progressbar(
-            self.root, style="Accent.Horizontal.TProgressbar", mode="indeterminate", length=560
+            self.root,
+            style="Accent.Horizontal.TProgressbar",
+            mode="determinate",
+            maximum=100,
+            value=0,
+            length=560,
         )
         self.progress.pack(padx=30, pady=(0, 10), fill="x")
 
@@ -457,11 +466,28 @@ class App:
     def _set_busy(self, busy: bool, label: str = "✨  Arrange my desktop") -> None:
         self.busy = busy
         self.button.set_disabled(busy)
-        self.button.set_text("⚙️  Working…" if busy else label)
+        self.button.set_text("⚙️  Getting ready…" if busy else label)
         if busy:
-            self.progress.start(12)
+            self._progress_target = 0.0
+            self._progress_value = 0.0
+            self._progress_started = time.monotonic()
+            self.progress["value"] = 0
+
+    def _animate_progress(self) -> None:
+        """Tween the bar so fast runs still show a visible animation."""
+        if self.busy:
+            elapsed = (time.monotonic() - self._progress_started) * 1000
+            # Never let the bar finish in under ~1 second, even for tiny plans.
+            floor = min(100.0, elapsed / 11.0)
+            target = min(self._progress_target, floor)
         else:
-            self.progress.stop()
+            target = self._progress_target
+
+        value = self._progress_value + (target - self._progress_value) * 0.26
+        if abs(target - value) < 0.4:
+            value = target
+        self._progress_value = value
+        self.progress["value"] = value
 
     def _on_arrange(self) -> None:
         if self.busy:
@@ -496,11 +522,15 @@ class App:
             from datetime import datetime
 
             journal = journal_dir / (datetime.now().strftime("%Y%m%d-%H%M%S") + ".json")
+            def report(done: int, total: int, move) -> None:
+                self.messages.put(("progress", (done, total, Path(move.source).name)))
+
             result = apply_plan(
                 plan,
                 journal,
                 rules_source="Desktop Arranger GUI",
                 marker=rules.managed_marker,
+                on_progress=report,
             )
             if result.ok:
                 self.messages.put(("applied", result))
@@ -527,7 +557,10 @@ class App:
 
     def _undo_worker(self, journal: Path) -> None:
         try:
-            result = undo(journal)
+            def report(done: int, total: int, name: str) -> None:
+                self.messages.put(("undo-progress", (done, total, name)))
+
+            result = undo(journal, on_progress=report)
             self.messages.put(("undone", result))
         except Exception as exc:  # noqa: BLE001
             self.messages.put(("error", str(exc)))
@@ -536,14 +569,26 @@ class App:
         try:
             while True:
                 kind, payload = self.messages.get_nowait()
-                if kind == "applied":
+                if kind == "progress":
+                    done, total, name = payload
+                    self._progress_target = 100.0 * done / max(total, 1)
+                    self.button.set_text(f"⚙️  Moving {done}/{total}…")
+                    self._set_status(f"Moving {done} of {total} — {name}", ACCENT_2)
+                elif kind == "undo-progress":
+                    done, total, name = payload
+                    self._progress_target = 100.0 * done / max(total, 1)
+                    self.button.set_text(f"↩️  Restoring {done}/{total}…")
+                    self._set_status(f"Restoring {done} of {total} — {name}", WARN)
+                elif kind == "applied":
                     result = payload
+                    self._progress_target = 100.0
                     self._set_busy(False, "✅  Desktop arranged")
                     self._set_status(f"Moved {len(result.moved)} item(s). Undo is available.", SUCCESS)
                     self.root.after(2000, lambda: self.button.set_text("✨  Arrange my desktop"))
                     self._refresh()
                 elif kind == "undone":
                     result = payload
+                    self._progress_target = 100.0
                     self._set_busy(False, "↩️  Restored")
                     if result.error:
                         self._set_status(result.error, DANGER)
@@ -557,11 +602,13 @@ class App:
                     self.root.after(2000, lambda: self.button.set_text("✨  Arrange my desktop"))
                     self._refresh()
                 elif kind == "error":
+                    self._progress_target = 0.0
                     self._set_busy(False)
                     self._set_status(str(payload), DANGER)
         except queue.Empty:
             pass
-        self.root.after(90, self._drain)
+        self._animate_progress()
+        self.root.after(60, self._drain)
 
 
 def main() -> None:

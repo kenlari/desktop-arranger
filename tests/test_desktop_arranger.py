@@ -147,6 +147,19 @@ class PlannerTests(unittest.TestCase):
         self.assertTrue((self.root / "GSA PHOTOS").is_dir())
         self.assertFalse((self.root / "Images").exists())
 
+    def test_apply_reports_progress_per_move(self):
+        for index in range(3):
+            self.touch(f"file{index}.png")
+        plan = build_plan(self.root, self.rules)
+        seen = []
+        apply_plan(
+            plan,
+            self.workspace / "journals" / "progress.json",
+            on_progress=lambda done, total, move: seen.append((done, total, move.source.name)),
+        )
+        self.assertEqual([done for done, _, _ in seen], [1, 2, 3])
+        self.assertTrue(all(total == 3 for _, total, _ in seen))
+
     def test_undo_refuses_paths_outside_target(self):
         journal = self.root / "evil.json"
         journal.write_text(

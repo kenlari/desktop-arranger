@@ -135,8 +135,14 @@ def apply_plan(
     *,
     rules_source: str = "defaults",
     marker: str = MARKER_FILENAME,
+    on_progress=None,
 ) -> ApplyResult:
-    """Execute a plan, journaling each successful move as it happens."""
+    """Execute a plan, journaling each successful move as it happens.
+
+    *on_progress*, when supplied, is called as ``(done, total, move)`` after
+    each successful move. Callbacks should be fast and thread-safe; the GUI
+    uses them only to push messages onto a queue.
+    """
     journal_path = Path(journal_path)
     journal_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -164,7 +170,8 @@ def apply_plan(
     _write_json(journal_path, document)
 
     created_roots: list[Path] = []
-    for move, entry in zip(plan.moves, entries):
+    total = len(plan.moves)
+    for done, (move, entry) in enumerate(zip(plan.moves, entries), start=1):
         root = plan.target / move.category
         if not root.exists() and root not in created_roots:
             created_roots.append(root)
@@ -182,6 +189,8 @@ def apply_plan(
             )
         entry["status"] = "moved"
         _write_json(journal_path, document)
+        if on_progress is not None:
+            on_progress(done, total, move)
 
     for root in created_roots:
         try:
@@ -202,7 +211,7 @@ def apply_plan(
     )
 
 
-def undo(journal_path: Path, *, target: Path | None = None) -> UndoResult:
+def undo(journal_path: Path, *, target: Path | None = None, on_progress=None) -> UndoResult:
     """Reverse the moves recorded in a journal, newest first."""
     journal_path = Path(journal_path)
     try:
@@ -250,6 +259,8 @@ def undo(journal_path: Path, *, target: Path | None = None) -> UndoResult:
             continue
         restored.append(source.name)
         entry["status"] = "restored"
+        if on_progress is not None:
+            on_progress(len(restored), len(document["moves"]), source.name)
 
     # Remove now-empty category/project folders created by the run, including
     # the hidden marker files left behind in the category roots.
