@@ -191,8 +191,12 @@ class ConfirmDialog(tk.Toplevel):
         self.transient(parent)
         self.grab_set()
 
-        width, height = 470, 340
-        self.geometry(f"{width}x{height}+{parent.winfo_rootx() + 60}+{parent.winfo_rooty() + 70}")
+        width, height = 500, 430
+        x = max(0, (parent.winfo_screenwidth() - width) // 2)
+        y = max(0, (parent.winfo_screenheight() - height) // 2 - 20)
+        self.geometry(f"{width}x{height}+{x}+{y}")
+        self.lift()
+        self.attributes("-topmost", True)
 
         tk.Label(
             self,
@@ -200,21 +204,45 @@ class ConfirmDialog(tk.Toplevel):
             bg=BG,
             fg=TEXT,
             font=("Segoe UI", 16, "bold"),
-        ).pack(anchor="w", padx=24, pady=(24, 6))
+        ).pack(side="top", anchor="w", padx=24, pady=(24, 6))
         tk.Label(
             self,
             text=f"{len(plan.moves)} item(s) will be moved. Nothing is overwritten.",
             bg=BG,
             fg=MUTED,
             font=("Segoe UI", 11),
-        ).pack(anchor="w", padx=24, pady=(0, 14))
+        ).pack(side="top", anchor="w", padx=24, pady=(0, 14))
+
+        # Reserve the bottom rows first. If the list is allowed to expand
+        # before these are packed, Tk squashes the buttons to 1x1 pixels.
+        note = "Folders will stay where they are." if files_only else "Existing folders will be grouped too."
+        tk.Label(self, text=note, bg=BG, fg=WARN, font=("Segoe UI", 9)).pack(
+            side="bottom", anchor="w", padx=24, pady=(2, 4)
+        )
+
+        actions = tk.Frame(self, bg=BG)
+        actions.pack(side="bottom", fill="x", padx=24, pady=(8, 22))
+        ttk.Button(actions, text="Cancel", command=self.destroy).pack(side="right")
+        tk.Button(
+            actions,
+            text="Arrange now",
+            command=self._confirm,
+            bg=ACCENT,
+            fg="#FFFFFF",
+            activebackground=ACCENT_2,
+            activeforeground="#FFFFFF",
+            relief="flat",
+            font=("Segoe UI", 11, "bold"),
+            padx=20,
+            pady=9,
+        ).pack(side="right", padx=(0, 10))
 
         groups = Counter(
             move.category if not move.project else f"{move.category}/{move.project}"
             for move in plan.moves
         )
         box = tk.Frame(self, bg=CARD, highlightbackground=CARD_BORDER, highlightthickness=1)
-        box.pack(fill="both", expand=True, padx=24, pady=4)
+        box.pack(side="top", fill="both", expand=True, padx=24, pady=4)
         for group, count in groups.most_common(7):
             row = tk.Frame(box, bg=CARD)
             row.pack(fill="x", padx=14, pady=5)
@@ -228,28 +256,6 @@ class ConfirmDialog(tk.Toplevel):
                 fg=MUTED,
                 font=("Segoe UI", 9),
             ).pack(anchor="w", padx=14, pady=(0, 10))
-
-        note = "Folders will stay where they are." if files_only else "Existing folders will be grouped too."
-        tk.Label(self, text=note, bg=BG, fg=WARN, font=("Segoe UI", 9)).pack(
-            anchor="w", padx=24, pady=(10, 4)
-        )
-
-        actions = tk.Frame(self, bg=BG)
-        actions.pack(fill="x", padx=24, pady=(8, 20))
-        ttk.Button(actions, text="Cancel", command=self.destroy).pack(side="right")
-        tk.Button(
-            actions,
-            text="Arrange now",
-            command=self._confirm,
-            bg=ACCENT,
-            fg="#FFFFFF",
-            activebackground=ACCENT_2,
-            activeforeground="#FFFFFF",
-            relief="flat",
-            font=("Segoe UI", 10, "bold"),
-            padx=16,
-            pady=7,
-        ).pack(side="right", padx=(0, 10))
         self.bind("<Escape>", lambda _event: self.destroy())
 
     def _confirm(self) -> None:
@@ -381,10 +387,19 @@ class App:
             command=self._refresh,
         ).pack(side="left", padx=(16, 0))
 
+        # Reserve the footer before the expanding preview list. Packing the
+        # list first lets Tk collapse these controls to 1x1 pixels.
+        footer = tk.Frame(self.root, bg=BG)
+        footer.pack(side="bottom", fill="x", padx=30, pady=(0, 22))
+        self.status = tk.Label(footer, text="Previewing…", bg=BG, fg=MUTED, font=("Segoe UI", 9))
+        self.status.pack(side="left", anchor="w")
+        ttk.Button(footer, text="Refresh", command=self._refresh).pack(side="right")
+        ttk.Button(footer, text="Undo last run", command=self._on_undo).pack(side="right", padx=(0, 8))
+
         list_card = tk.Frame(
             self.root, bg=CARD, highlightbackground=CARD_BORDER, highlightthickness=1
         )
-        list_card.pack(fill="both", expand=True, padx=30, pady=(4, 8))
+        list_card.pack(side="top", fill="both", expand=True, padx=30, pady=(4, 8))
         self.detail = tk.Text(
             list_card,
             bg=CARD,
@@ -396,13 +411,6 @@ class App:
         )
         self.detail.pack(fill="both", expand=True, padx=10, pady=10)
         self.detail.configure(state="disabled")
-
-        footer = tk.Frame(self.root, bg=BG)
-        footer.pack(fill="x", padx=30, pady=(0, 22))
-        self.status = tk.Label(footer, text="Previewing…", bg=BG, fg=MUTED, font=("Segoe UI", 9))
-        self.status.pack(side="left", anchor="w")
-        ttk.Button(footer, text="Refresh", command=self._refresh).pack(side="right")
-        ttk.Button(footer, text="Undo last run", command=self._on_undo).pack(side="right", padx=(0, 8))
 
     def _browse(self) -> None:
         chosen = filedialog.askdirectory(initialdir=self.folder.get() or None)
