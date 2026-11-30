@@ -417,7 +417,7 @@ class App:
             self._set_status(f"Rules error: {exc}", DANGER)
             return None
 
-    def _refresh(self) -> None:
+    def _refresh(self, keep_status: bool = False) -> None:
         if self.busy:
             return
         rules = self._current_rules()
@@ -442,7 +442,8 @@ class App:
         self.stat_labels["moves"].configure(text=str(len(self.plan.moves)))
         self.stat_labels["skipped"].configure(text=str(len(self.plan.skipped)))
         self._render_plan(self.plan)
-        self._set_status("Preview ready — click the button when you're happy.", MUTED)
+        if not keep_status:
+            self._set_status("Preview ready — click the button when you're happy.", MUTED)
 
     def _render_plan(self, plan: Plan) -> None:
         groups = Counter(
@@ -585,7 +586,7 @@ class App:
                     self._set_busy(False, "✅  Desktop arranged")
                     self._set_status(f"Moved {len(result.moved)} item(s). Undo is available.", SUCCESS)
                     self.root.after(2000, lambda: self.button.set_text("✨  Arrange my desktop"))
-                    self._refresh()
+                    self._refresh(keep_status=True)
                 elif kind == "undone":
                     result = payload
                     self._progress_target = 100.0
@@ -600,7 +601,7 @@ class App:
                     else:
                         self._set_status(f"Restored {len(result.restored)} item(s).", SUCCESS)
                     self.root.after(2000, lambda: self.button.set_text("✨  Arrange my desktop"))
-                    self._refresh()
+                    self._refresh(keep_status=True)
                 elif kind == "error":
                     self._progress_target = 0.0
                     self._set_busy(False)
