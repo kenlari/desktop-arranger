@@ -8,6 +8,7 @@ animation keeps running while files are being moved.
 from __future__ import annotations
 
 import math
+import os
 import queue
 import threading
 import time
@@ -18,6 +19,7 @@ from tkinter import filedialog, messagebox, ttk
 
 from . import __version__
 from .cli import default_desktop, default_journal_dir, latest_journal
+from .desktop_icons import arrange_desktop_icons
 from .planner import Plan, apply_plan, build_plan, undo
 from .rules import ConfigError, Rules
 
@@ -182,7 +184,14 @@ class AnimatedButton(tk.Canvas):
 
 
 class ConfirmDialog(tk.Toplevel):
-    def __init__(self, parent: tk.Tk, plan: Plan, files_only: bool, skip_shortcuts: bool) -> None:
+    def __init__(
+        self,
+        parent: tk.Tk,
+        plan: Plan,
+        files_only: bool,
+        skip_shortcuts: bool,
+        arrange_icons: bool,
+    ) -> None:
         super().__init__(parent)
         self.result = False
         self.title("Ready to arrange?")
@@ -191,7 +200,7 @@ class ConfirmDialog(tk.Toplevel):
         self.transient(parent)
         self.grab_set()
 
-        width, height = 500, 430
+        width, height = 500, 450
         x = max(0, (parent.winfo_screenwidth() - width) // 2)
         y = max(0, (parent.winfo_screenheight() - height) // 2 - 20)
         self.geometry(f"{width}x{height}+{x}+{y}")
@@ -223,7 +232,12 @@ class ConfirmDialog(tk.Toplevel):
         shortcut_note = (
             "Shortcuts will stay where they are." if skip_shortcuts else "Shortcuts will be grouped too."
         )
-        note = f"{folder_note} {shortcut_note}"
+        icon_note = (
+            "Desktop icons will be sorted into a neat grid afterwards."
+            if arrange_icons
+            else "Desktop icon positions will not change."
+        )
+        note = f"{folder_note} {shortcut_note} {icon_note}"
         tk.Label(
             self,
             text=note,
@@ -293,6 +307,7 @@ class App:
         self.files_only = tk.BooleanVar(value=False)
         self.rename_duplicates = tk.BooleanVar(value=False)
         self.skip_shortcuts = tk.BooleanVar(value=True)
+        self.arrange_icons = tk.BooleanVar(value=os.name == "nt")
         self.folder = tk.StringVar(value=str(default_desktop()))
         self.plan: Plan | None = None
 
@@ -394,18 +409,28 @@ class App:
         self.progress.pack(padx=30, pady=(0, 10), fill="x")
 
         options = tk.Frame(self.root, bg=BG)
-        options.pack(fill="x", padx=30, pady=(2, 8))
+        options.pack(fill="x", padx=30, pady=(2, 6))
+        first_row = tk.Frame(options, bg=BG)
+        first_row.pack(fill="x")
+        second_row = tk.Frame(options, bg=BG)
+        second_row.pack(fill="x", pady=(5, 0))
         ttk.Checkbutton(
-            options, text="Leave folders where they are", variable=self.files_only,
+            first_row, text="Leave folders where they are", variable=self.files_only,
             command=self._refresh,
         ).pack(side="left")
         ttk.Checkbutton(
-            options, text="Rename duplicates", variable=self.rename_duplicates,
+            first_row, text="Rename duplicates", variable=self.rename_duplicates,
             command=self._refresh,
         ).pack(side="left", padx=(16, 0))
         ttk.Checkbutton(
-            options, text="Skip shortcuts", variable=self.skip_shortcuts,
+            second_row, text="Skip shortcuts", variable=self.skip_shortcuts,
             command=self._refresh,
+        ).pack(side="left")
+        ttk.Checkbutton(
+            second_row,
+            text="Arrange desktop icons",
+            variable=self.arrange_icons,
+            state="normal" if os.name == "nt" else "disabled",
         ).pack(side="left", padx=(16, 0))
 
         # Reserve the footer before the expanding preview list. Packing the
@@ -543,7 +568,11 @@ class App:
             messagebox.showinfo("Desktop Arranger", "Nothing to organize — your desktop is already tidy.")
             return
         dialog = ConfirmDialog(
-            self.root, self.plan, self.files_only.get(), self.skip_shortcuts.get()
+            self.root,
+            self.plan,
+            self.files_only.get(),
+            self.skip_shortcuts.get(),
+            self.arrange_icons.get(),
         )
         self.root.wait_window(dialog)
         if not dialog.result:
@@ -557,11 +586,11 @@ class App:
         self._set_status("Arranging your desktop…", ACCENT_2)
         threading.Thread(
             target=self._apply_worker,
-            args=(plan, rules),
+            args=(plan, rules, self.arrange_icons.get()),
             daemon=True,
         ).start()
 
-    def _apply_worker(self, plan: Plan, rules: Rules) -> None:
+    def _apply_worker(self, plan: Plan, rules: Rules, arrange_icons: bool) -> None:
         try:
             journal_dir = default_journal_dir()
             journal_dir.mkdir(parents=True, exist_ok=True)
@@ -579,7 +608,11 @@ class App:
                 on_progress=report,
             )
             if result.ok:
-                self.messages.put(("applied", result))
+                icon_status = None
+                if arrange_icons:
+                    self.messages.put(("icon-status", "Sorting desktop icons…"))
+                    icon_status = arrange_desktop_icons()
+                self.messages.put(("applied", (result, icon_status)))
             else:
                 self.messages.put(("error", result.error or "Unknown error"))
         except Exception as exc:  # noqa: BLE001 - report any failure in the UI thread
@@ -628,15 +661,26 @@ class App:
                     self._progress_target = 100.0 * done / max(total, 1)
                     self.button.set_text(f"↩️  Restoring {done}/{total}…")
                     self._set_status(f"Restoring {done} of {total} — {name}", WARN)
+                elif kind == "icon-status":
+                    self.button.set_text("✨  Sorting icons…")
+                    self._set_status(str(payload), ACCENT_2)
                 elif kind == "applied":
-                    result = payload
+                    result, icon_status = payload
                     self._progress_target = 100.0
                     self._set_busy(False, "✅  Desktop arranged")
-                    self._set_status(
+                    status = (
                         f"Arranged {len(result.moved)} item(s). Undo would restore them — "
-                        "only click it if you want them back.",
-                        SUCCESS,
+                        "only click it if you want them back."
                     )
+                    icons_ok = True
+                    if icon_status is not None:
+                        icons_ok, icon_message = icon_status
+                        status = (
+                            f"{status} {icon_message}"
+                            if icons_ok
+                            else f"{status} Note: {icon_message}"
+                        )
+                    self._set_status(status, SUCCESS if icons_ok else WARN)
                     self.root.after(2000, lambda: self.button.set_text("✨  Arrange my desktop"))
                     self._refresh(keep_status=True)
                 elif kind == "undone":

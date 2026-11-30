@@ -21,6 +21,7 @@ Desktop/                          Desktop/
 - **Type + project grouping** — extensions decide the category; keywords decide the project subfolder.
 - **Files and folders** — existing folders are grouped too; use `--files-only` to leave them alone.
 - **Shortcuts stay put** — `.lnk` and `.url` files are skipped by default; use `--include-shortcuts` to group them.
+- **Desktop icons get sorted** — on Windows, the GUI can arrange the visible icons into a neat alphabetical grid (shortcuts included) after the moves.
 - **Undo** — every applied run is journaled; `--undo` restores the previous layout.
 - **Conflict-safe** — existing destinations are skipped (or renamed with `--on-conflict rename`); nothing is overwritten.
 - **Re-runnable** — folders created by the tool are recognized and left alone on later runs.
@@ -56,9 +57,9 @@ desktop-arranger-gui
 python -m desktop_arranger.gui
 ```
 
-On Windows there is also a **Desktop Arranger** shortcut on the desktop. It opens a window showing the planned groups; click the glowing **Arrange my desktop** button, review the confirmation, and the files move with a progress animation. **↩ Undo last arrange** puts everything back — use it only if you want the files restored to the desktop.
+On Windows there is also a **Desktop Arranger** shortcut on the desktop. It opens a window showing the planned groups; click the glowing **Arrange my desktop** button, review the confirmation, and the files move with a progress animation. With **Arrange desktop icons** checked (on by default on Windows), the icons left on the desktop — including shortcuts — are then sorted into a tidy alphabetical grid. **↩ Undo last arrange** puts the files back — use it only if you want them restored to the desktop. Undo restores files, not icon positions.
 
-The window has three options: *Leave folders where they are*, *Rename duplicates*, and *Skip shortcuts* (on by default). You can also browse to a different folder.
+The window has four options: *Leave folders where they are*, *Rename duplicates*, *Skip shortcuts* (on by default), and *Arrange desktop icons* (Windows only, on by default). You can also browse to a different folder.
 
 ## Usage
 
@@ -71,6 +72,7 @@ The window has three options: *Leave folders where they are*, *Rename duplicates
 | `desktop-arranger --files-only --apply` | Organize loose files, leave folders where they are |
 | `desktop-arranger` / `--skip-shortcuts` | Leave `.lnk` and `.url` shortcuts where they are (default) |
 | `desktop-arranger --include-shortcuts --apply` | Also group shortcuts into `Shortcuts/` |
+| `desktop-arranger --apply --arrange-icons` | Also sort the Windows desktop icons into a grid |
 | `desktop-arranger --on-conflict rename --apply` | Give duplicates a `(2)`, `(3)`, … suffix |
 | `desktop-arranger --config my-rules.json` | Use your own rules |
 | `desktop-arranger --json` | Machine-readable plan (great for scripts) |

@@ -11,6 +11,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import __version__
+from .desktop_icons import arrange_desktop_icons
 from .planner import (
     CONFLICT_MODES,
     ApplyResult,
@@ -79,6 +80,7 @@ def build_parser() -> argparse.ArgumentParser:
             f"  {APP_NAME} --undo              put everything back\n"
             f"  {APP_NAME} ~/Desktop --files-only --on-conflict rename --apply\n"
             f"  {APP_NAME} --include-shortcuts --apply     also group .lnk/.url shortcuts\n"
+            f"  {APP_NAME} --apply --arrange-icons      also sort desktop icons (Windows)\n"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -102,6 +104,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="also arrange .lnk/.url shortcuts",
     )
     parser.set_defaults(skip_shortcuts=True)
+    parser.add_argument(
+        "--arrange-icons",
+        action="store_true",
+        help="sort desktop icons into a neat grid after applying (Windows only)",
+    )
     parser.add_argument(
         "--on-conflict",
         choices=CONFLICT_MODES,
@@ -178,6 +185,9 @@ def main(argv: list[str] | None = None) -> int:
         return 3
 
     print(f"Moved {len(result.moved)} item(s) into place.")
+    if args.arrange_icons:
+        icons_ok, icon_message = arrange_desktop_icons()
+        print(icon_message if icons_ok else f"warning: {icon_message}")
     print(f"Undo journal: {result.journal_path}")
     print(f"To revert: {APP_NAME} --undo")
     return 0

@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
@@ -212,6 +213,18 @@ class GuiTests(unittest.TestCase):
 
         self.assertTrue(callable(gui.main))
         self.assertTrue(issubclass(gui.AnimatedButton, tkinter.Canvas))
+        self.assertTrue(callable(gui.arrange_desktop_icons))
+
+
+class DesktopIconTests(unittest.TestCase):
+    def test_non_windows_returns_error(self):
+        import desktop_arranger.desktop_icons as desktop_icons
+
+        with patch.object(desktop_icons.os, "name", "posix"):
+            ok, message = desktop_icons.arrange_desktop_icons()
+
+        self.assertFalse(ok)
+        self.assertIn("only available on Windows", message)
 
 
 class CliTests(unittest.TestCase):
@@ -270,6 +283,22 @@ class CliTests(unittest.TestCase):
         self.assertTrue(
             any(move["source"] == str(self.root / "Chrome.lnk") for move in included["moves"])
         )
+
+    def test_arrange_icons_flag_is_accepted_for_dry_runs(self):
+        completed = subprocess.run(
+            [
+                sys.executable, "-m", "desktop_arranger", str(self.root),
+                "--json", "--arrange-icons",
+            ],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        payload = json.loads(completed.stdout)
+        self.assertEqual(len(payload["moves"]), 1)
+        self.assertTrue((self.root / "ISENKOR logo.png").exists())
 
 
 if __name__ == "__main__":
