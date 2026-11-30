@@ -217,7 +217,7 @@ def undo(journal_path: Path, *, target: Path | None = None) -> UndoResult:
     if document.get("status") == "undone":
         return UndoResult(journal_path, [], [], "This run has already been undone")
 
-    root = Path(target) if target is not None else Path(document.get("target", ""))
+    root = (Path(target) if target is not None else Path(document.get("target", ""))).resolve()
     if not root.is_dir():
         return UndoResult(journal_path, [], [], f"Target no longer exists: {root}")
 
@@ -227,8 +227,8 @@ def undo(journal_path: Path, *, target: Path | None = None) -> UndoResult:
         if not isinstance(entry, dict) or entry.get("status") != "moved":
             continue
         try:
-            source = Path(entry["source"])
-            destination = Path(entry["destination"])
+            source = Path(entry["source"]).resolve()
+            destination = Path(entry["destination"]).resolve()
         except (KeyError, TypeError):
             problems.append("journal entry has invalid paths")
             continue
@@ -260,8 +260,8 @@ def undo(journal_path: Path, *, target: Path | None = None) -> UndoResult:
             continue
         if entry.get("status") not in {"moved", "restored"}:
             continue
-        directory = Path(entry["destination"]).parent
-        while directory != root and _inside(directory, root):
+        directory = Path(entry["destination"]).resolve().parent
+        while not _same_path(directory, root) and _inside(directory, root):
             empty_candidates.add(directory)
             directory = directory.parent
 
@@ -305,8 +305,15 @@ def _unique_destination(destination: Path) -> Path:
         counter += 1
 
 
+def _same_path(left: Path, right: Path) -> bool:
+    try:
+        return left.resolve() == right.resolve()
+    except OSError:
+        return False
+
+
 def _prune_empty_directory(directory: Path, root: Path, marker: str) -> None:
-    if directory == root or not _inside(directory, root):
+    if _same_path(directory, root) or not _inside(directory, root):
         return
     try:
         entries = list(directory.iterdir())
@@ -328,8 +335,9 @@ def _prune_empty_directory(directory: Path, root: Path, marker: str) -> None:
 
 def _inside(path: Path, root: Path) -> bool:
     try:
-        resolved = path.resolve()
-        return resolved == root or root in resolved.parents
+        resolved_path = path.resolve()
+        resolved_root = root.resolve()
+        return resolved_path == resolved_root or resolved_root in resolved_path.parents
     except OSError:
         return False
 
