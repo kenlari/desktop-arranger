@@ -316,6 +316,8 @@ class App:
             foreground=[("active", TEXT)],
         )
         style.configure("Accent.Horizontal.TProgressbar", troughcolor=CARD, background=ACCENT_2, borderwidth=0)
+        style.configure("Danger.TButton", foreground=DANGER)
+        style.map("Danger.TButton", foreground=[("active", "#FF8A9B")])
 
     def _build(self) -> None:
         header = tk.Frame(self.root, bg=BG)
@@ -410,10 +412,23 @@ class App:
         # list first lets Tk collapse these controls to 1x1 pixels.
         footer = tk.Frame(self.root, bg=BG)
         footer.pack(side="bottom", fill="x", padx=30, pady=(0, 22))
-        self.status = tk.Label(footer, text="Previewing…", bg=BG, fg=MUTED, font=("Segoe UI", 9))
+        self.status = tk.Label(
+            footer,
+            text="Previewing…",
+            bg=BG,
+            fg=MUTED,
+            font=("Segoe UI", 9),
+            wraplength=300,
+            justify="left",
+        )
         self.status.pack(side="left", anchor="w")
-        ttk.Button(footer, text="Refresh", command=self._refresh).pack(side="right")
-        ttk.Button(footer, text="Undo last run", command=self._on_undo).pack(side="right", padx=(0, 8))
+        ttk.Button(
+            footer,
+            text="↩ Undo last arrange",
+            style="Danger.TButton",
+            command=self._on_undo,
+        ).pack(side="right")
+        ttk.Button(footer, text="Refresh", command=self._refresh).pack(side="right", padx=(0, 8))
 
         list_card = tk.Frame(
             self.root, bg=CARD, highlightbackground=CARD_BORDER, highlightthickness=1
@@ -578,7 +593,10 @@ class App:
             messagebox.showinfo("Desktop Arranger", "No previous run to undo for this folder.")
             return
         if not messagebox.askyesno(
-            "Undo last run", "Put everything back where it was before the last arrange?"
+            "Undo last arrange",
+            "Restore everything from the last arrange?\n\n"
+            "The files will go back to the desktop and the organized layout "
+            "from that run will be removed.",
         ):
             return
         self._set_busy(True)
@@ -614,7 +632,11 @@ class App:
                     result = payload
                     self._progress_target = 100.0
                     self._set_busy(False, "✅  Desktop arranged")
-                    self._set_status(f"Moved {len(result.moved)} item(s). Undo is available.", SUCCESS)
+                    self._set_status(
+                        f"Arranged {len(result.moved)} item(s). Undo would restore them — "
+                        "only click it if you want them back.",
+                        SUCCESS,
+                    )
                     self.root.after(2000, lambda: self.button.set_text("✨  Arrange my desktop"))
                     self._refresh(keep_status=True)
                 elif kind == "undone":
@@ -629,7 +651,11 @@ class App:
                             WARN,
                         )
                     else:
-                        self._set_status(f"Restored {len(result.restored)} item(s).", SUCCESS)
+                        self._set_status(
+                            f"Restored {len(result.restored)} item(s). "
+                            "Your desktop is back to its previous layout.",
+                            SUCCESS,
+                        )
                     self.root.after(2000, lambda: self.button.set_text("✨  Arrange my desktop"))
                     self._refresh(keep_status=True)
                 elif kind == "error":

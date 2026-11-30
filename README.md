@@ -56,7 +56,7 @@ desktop-arranger-gui
 python -m desktop_arranger.gui
 ```
 
-On Windows there is also a **Desktop Arranger** shortcut on the desktop. It opens a window showing the planned groups; click the glowing **Arrange my desktop** button, review the confirmation, and the files move with a progress animation. **Undo last run** puts everything back.
+On Windows there is also a **Desktop Arranger** shortcut on the desktop. It opens a window showing the planned groups; click the glowing **Arrange my desktop** button, review the confirmation, and the files move with a progress animation. **↩ Undo last arrange** puts everything back — use it only if you want the files restored to the desktop.
 
 The window has three options: *Leave folders where they are*, *Rename duplicates*, and *Skip shortcuts* (on by default). You can also browse to a different folder.
 
