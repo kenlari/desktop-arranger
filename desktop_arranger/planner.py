@@ -18,6 +18,7 @@ from typing import Any
 from .rules import MARKER_FILENAME, Rules
 
 CONFLICT_MODES = ("skip", "rename")
+SHORTCUT_SUFFIXES = {".lnk", ".url"}
 
 
 @dataclass(frozen=True)
@@ -68,8 +69,13 @@ def build_plan(
     *,
     include_folders: bool = True,
     on_conflict: str = "skip",
+    skip_shortcuts: bool = True,
 ) -> Plan:
-    """Inspect the top level of *target* and return the moves that would happen."""
+    """Inspect the top level of *target* and return the moves that would happen.
+
+    Shortcut files (``.lnk`` and ``.url``) are left alone by default; pass
+    ``skip_shortcuts=False`` to include them in the plan.
+    """
     if on_conflict not in CONFLICT_MODES:
         raise ValueError(f"on_conflict must be one of {CONFLICT_MODES}")
     target = Path(target)
@@ -89,6 +95,9 @@ def build_plan(
             continue
         if _is_hidden(entry):
             plan.skipped.append(Skipped(entry, "hidden"))
+            continue
+        if skip_shortcuts and _is_shortcut(entry.name):
+            plan.skipped.append(Skipped(entry, "shortcut"))
             continue
         if rules.is_ignored(entry.name):
             plan.skipped.append(Skipped(entry, "ignored by rules"))
@@ -294,6 +303,10 @@ def _is_hidden(path: Path) -> bool:
             return True
         return bool(attributes & 0x2)  # FILE_ATTRIBUTE_HIDDEN
     return False
+
+
+def _is_shortcut(name: str) -> bool:
+    return Path(name).suffix.casefold() in SHORTCUT_SUFFIXES
 
 
 def _is_managed(path: Path, rules: Rules) -> bool:

@@ -104,6 +104,23 @@ class PlannerTests(unittest.TestCase):
         plan = build_plan(self.root, self.rules, include_folders=False)
         self.assertEqual([move.source.name for move in plan.moves], ["photo.png"])
 
+    def test_shortcuts_are_skipped_by_default(self):
+        self.touch("Chrome.lnk")
+        self.touch("Site.url")
+        self.touch("photo.png")
+
+        plan = build_plan(self.root, self.rules)
+        self.assertEqual([move.source.name for move in plan.moves], ["photo.png"])
+        reasons = {item.path.name: item.reason for item in plan.skipped}
+        self.assertEqual(reasons["Chrome.lnk"], "shortcut")
+        self.assertEqual(reasons["Site.url"], "shortcut")
+
+        included = build_plan(self.root, self.rules, skip_shortcuts=False)
+        self.assertEqual(
+            sorted(move.source.name for move in included.moves),
+            ["Chrome.lnk", "Site.url", "photo.png"],
+        )
+
     def test_conflict_skip_and_rename(self):
         source = self.touch("photo.png")
         self.touch("Images/photo.png", content="already there")
@@ -226,6 +243,33 @@ class CliTests(unittest.TestCase):
         self.assertTrue((self.root / "Images" / "ISENKOR" / "ISENKOR logo.png").is_file())
         self.assertEqual(main([str(self.root), "--undo", "--journal", str(journal)]), 0)
         self.assertTrue((self.root / "ISENKOR logo.png").is_file())
+
+    def test_cli_shortcut_flags(self):
+        (self.root / "Chrome.lnk").write_text("x", encoding="utf-8")
+
+        def plan_with(*flags):
+            completed = subprocess.run(
+                [sys.executable, "-m", "desktop_arranger", str(self.root), "--json", *flags],
+                cwd=REPO_ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(completed.returncode, 0, completed.stderr)
+            return json.loads(completed.stdout)
+
+        default_plan = plan_with()
+        self.assertEqual([move["source"] for move in default_plan["moves"]], [
+            str(self.root / "ISENKOR logo.png")
+        ])
+        skipped = {item["path"]: item["reason"] for item in default_plan["skipped"]}
+        self.assertEqual(skipped[str(self.root / "Chrome.lnk")], "shortcut")
+
+        included = plan_with("--include-shortcuts")
+        self.assertEqual(len(included["moves"]), 2)
+        self.assertTrue(
+            any(move["source"] == str(self.root / "Chrome.lnk") for move in included["moves"])
+        )
 
 
 if __name__ == "__main__":

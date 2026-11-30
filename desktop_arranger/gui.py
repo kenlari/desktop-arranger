@@ -182,7 +182,7 @@ class AnimatedButton(tk.Canvas):
 
 
 class ConfirmDialog(tk.Toplevel):
-    def __init__(self, parent: tk.Tk, plan: Plan, files_only: bool) -> None:
+    def __init__(self, parent: tk.Tk, plan: Plan, files_only: bool, skip_shortcuts: bool) -> None:
         super().__init__(parent)
         self.result = False
         self.title("Ready to arrange?")
@@ -215,10 +215,24 @@ class ConfirmDialog(tk.Toplevel):
 
         # Reserve the bottom rows first. If the list is allowed to expand
         # before these are packed, Tk squashes the buttons to 1x1 pixels.
-        note = "Folders will stay where they are." if files_only else "Existing folders will be grouped too."
-        tk.Label(self, text=note, bg=BG, fg=WARN, font=("Segoe UI", 9)).pack(
-            side="bottom", anchor="w", padx=24, pady=(2, 4)
+        folder_note = (
+            "Folders will stay where they are."
+            if files_only
+            else "Existing folders will be grouped too."
         )
+        shortcut_note = (
+            "Shortcuts will stay where they are." if skip_shortcuts else "Shortcuts will be grouped too."
+        )
+        note = f"{folder_note} {shortcut_note}"
+        tk.Label(
+            self,
+            text=note,
+            bg=BG,
+            fg=WARN,
+            font=("Segoe UI", 9),
+            wraplength=450,
+            justify="left",
+        ).pack(side="bottom", anchor="w", padx=24, pady=(2, 4))
 
         actions = tk.Frame(self, bg=BG)
         actions.pack(side="bottom", fill="x", padx=24, pady=(8, 22))
@@ -278,6 +292,7 @@ class App:
         self._progress_started = 0.0
         self.files_only = tk.BooleanVar(value=False)
         self.rename_duplicates = tk.BooleanVar(value=False)
+        self.skip_shortcuts = tk.BooleanVar(value=True)
         self.folder = tk.StringVar(value=str(default_desktop()))
         self.plan: Plan | None = None
 
@@ -386,6 +401,10 @@ class App:
             options, text="Rename duplicates", variable=self.rename_duplicates,
             command=self._refresh,
         ).pack(side="left", padx=(16, 0))
+        ttk.Checkbutton(
+            options, text="Skip shortcuts", variable=self.skip_shortcuts,
+            command=self._refresh,
+        ).pack(side="left", padx=(16, 0))
 
         # Reserve the footer before the expanding preview list. Packing the
         # list first lets Tk collapse these controls to 1x1 pixels.
@@ -441,6 +460,7 @@ class App:
                 rules,
                 include_folders=not self.files_only.get(),
                 on_conflict="rename" if self.rename_duplicates.get() else "skip",
+                skip_shortcuts=self.skip_shortcuts.get(),
             )
         except ValueError as exc:
             self._set_status(str(exc), DANGER)
@@ -507,7 +527,9 @@ class App:
         if not self.plan.moves:
             messagebox.showinfo("Desktop Arranger", "Nothing to organize — your desktop is already tidy.")
             return
-        dialog = ConfirmDialog(self.root, self.plan, self.files_only.get())
+        dialog = ConfirmDialog(
+            self.root, self.plan, self.files_only.get(), self.skip_shortcuts.get()
+        )
         self.root.wait_window(dialog)
         if not dialog.result:
             self._set_status("Cancelled — nothing was moved.", WARN)

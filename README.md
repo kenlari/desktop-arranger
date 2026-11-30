@@ -11,8 +11,8 @@ Desktop/                          Desktop/
 ├── Premiere project.prproj   →   │   └── NTB Countdown/NTB countdown.pdf
 ├── report.pdf                    ├── Design & Video Projects/Premiere project.prproj
 ├── GSA PHOTOS/                   ├── Documents/report.pdf
-└── shortcuts...                  ├── Folders/GSA/GSA PHOTOS/
-                                  └── Shortcuts/...
+└── Chrome.lnk                    ├── Folders/GSA/GSA PHOTOS/
+                                  └── Chrome.lnk stays on the desktop
 ```
 
 ## Features
@@ -20,6 +20,7 @@ Desktop/                          Desktop/
 - **Preview by default** — nothing moves until you pass `--apply`.
 - **Type + project grouping** — extensions decide the category; keywords decide the project subfolder.
 - **Files and folders** — existing folders are grouped too; use `--files-only` to leave them alone.
+- **Shortcuts stay put** — `.lnk` and `.url` files are skipped by default; use `--include-shortcuts` to group them.
 - **Undo** — every applied run is journaled; `--undo` restores the previous layout.
 - **Conflict-safe** — existing destinations are skipped (or renamed with `--on-conflict rename`); nothing is overwritten.
 - **Re-runnable** — folders created by the tool are recognized and left alone on later runs.
@@ -57,7 +58,7 @@ python -m desktop_arranger.gui
 
 On Windows there is also a **Desktop Arranger** shortcut on the desktop. It opens a window showing the planned groups; click the glowing **Arrange my desktop** button, review the confirmation, and the files move with a progress animation. **Undo last run** puts everything back.
 
-The window has two options: *Leave folders where they are* and *Rename duplicates*. You can also browse to a different folder.
+The window has three options: *Leave folders where they are*, *Rename duplicates*, and *Skip shortcuts* (on by default). You can also browse to a different folder.
 
 ## Usage
 
@@ -68,6 +69,8 @@ The window has two options: *Leave folders where they are* and *Rename duplicate
 | `desktop-arranger --apply` | Perform the moves and write an undo journal |
 | `desktop-arranger --undo` | Restore the most recent applied run |
 | `desktop-arranger --files-only --apply` | Organize loose files, leave folders where they are |
+| `desktop-arranger` / `--skip-shortcuts` | Leave `.lnk` and `.url` shortcuts where they are (default) |
+| `desktop-arranger --include-shortcuts --apply` | Also group shortcuts into `Shortcuts/` |
 | `desktop-arranger --on-conflict rename --apply` | Give duplicates a `(2)`, `(3)`, … suffix |
 | `desktop-arranger --config my-rules.json` | Use your own rules |
 | `desktop-arranger --json` | Machine-readable plan (great for scripts) |
@@ -98,7 +101,7 @@ Run with --apply to move items, or --undo to reverse a previous run.
 
 For each item at the **top level** of the target folder:
 
-1. **Ignore** hidden files, links/junctions, and names matching the rules' `ignore` patterns.
+1. **Ignore** hidden files, links/junctions, shortcuts (unless opted in), and names matching the rules' `ignore` patterns.
 2. **Classify** by extension into a category (`Images`, `Video`, `Documents`, `Design & Video Projects`, `Shortcuts`, …). Folders go into `Folders`.
 3. **Detect a project** by matching keywords from the rules against the item name. The longest matching keyword wins.
 4. **Move** to `<target>/<category>/<project>/<name>`, or `<target>/<category>/<name>` when no project matches.
@@ -148,7 +151,7 @@ The bundled rules include project keywords taken from one very messy real deskto
 - Preview is the default, so you always see the plan before anything moves.
 - A journal is written **before** the first move and updated after each successful move, so a failed run can still be undone.
 - Files are never overwritten: a conflicting destination is skipped or renamed.
-- Symlinks and junctions are skipped (no chasing links into other folders).
+- Symlinks, junctions, and desktop shortcuts are skipped (no chasing links into other folders). Shortcuts can be included explicitly if you want them grouped.
 - Undo refuses paths outside the recorded target folder.
 - Missing dependencies/lock files stay put; they are matched by the `ignore` patterns.
 

@@ -78,6 +78,7 @@ def build_parser() -> argparse.ArgumentParser:
             f"  {APP_NAME} --apply              move the files for real\n"
             f"  {APP_NAME} --undo              put everything back\n"
             f"  {APP_NAME} ~/Desktop --files-only --on-conflict rename --apply\n"
+            f"  {APP_NAME} --include-shortcuts --apply     also group .lnk/.url shortcuts\n"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -89,6 +90,18 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--files-only", action="store_true", help="leave existing folders where they are"
     )
+    parser.add_argument(
+        "--skip-shortcuts",
+        action="store_true",
+        help="leave .lnk/.url shortcuts where they are (default)",
+    )
+    parser.add_argument(
+        "--include-shortcuts",
+        action="store_false",
+        dest="skip_shortcuts",
+        help="also arrange .lnk/.url shortcuts",
+    )
+    parser.set_defaults(skip_shortcuts=True)
     parser.add_argument(
         "--on-conflict",
         choices=CONFLICT_MODES,
@@ -130,6 +143,7 @@ def main(argv: list[str] | None = None) -> int:
             rules,
             include_folders=not args.files_only,
             on_conflict=args.on_conflict,
+            skip_shortcuts=args.skip_shortcuts,
         )
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
