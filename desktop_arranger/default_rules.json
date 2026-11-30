@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "directories_category": "Folders",
+  "uncategorized_category": "Other",
+  "managed_marker": ".desktop-arranger.json",
+  "ignore": [
+    "desktop.ini",
+    "Thumbs.db",
+    ".DS_Store",
+    "~$*",
+    "*~lock~*",
+    "*.prlock",
+    "*.tmp",
+    "*.part",
+    "*.crdownload"
+  ],
+  "categories": [
+    {
+      "name": "Shortcuts",
+      "extensions": [".lnk", ".url"]
+    },
+    {
+      "name": "Images",
+      "extensions": [
+        ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff",
+        ".heic", ".ico", ".raw", ".cr2", ".nef"
+      ]
+    },
+    {
+      "name": "Video",
+      "extensions": [".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v", ".wmv", ".flv"]
+    },
+    {
+      "name": "Audio",
+      "extensions": [".mp3", ".wav", ".flac", ".aac", ".m4a", ".ogg", ".wma"]
+    },
+    {
+      "name": "Documents",
+      "extensions": [
+        ".pdf", ".doc", ".docx", ".txt", ".rtf", ".odt", ".md", ".xls", ".xlsx",
+        ".csv", ".ppt", ".pptx", ".epub"
+      ]
+    },
+    {
+      "name": "Archives",
+      "extensions": [".zip", ".rar", ".7z", ".tar", ".gz", ".bz2", ".xz"]
+    },
+    {
+      "name": "Design & Video Projects",
+      "extensions": [
+        ".af", ".ait", ".prproj", ".prin", ".psd", ".ai", ".svg", ".eps",
+        ".indd", ".xd", ".fig", ".sketch", ".blend"
+      ]
+    },
+    {
+      "name": "Code & Web",
+      "extensions": [
+        ".py", ".js", ".ts", ".tsx", ".jsx", ".html", ".htm", ".css", ".json",
+        ".yml", ".yaml", ".sh", ".ps1", ".bat", ".sql", ".go", ".rs", ".java",
+        ".c", ".cpp", ".h", ".php", ".rb", ".ipynb"
+      ]
+    },
+    {
+      "name": "Executables",
+      "extensions": [".exe", ".msi", ".appx", ".deb", ".rpm", ".dmg", ".pkg"]
+    },
+    {
+      "name": "Fonts",
+      "extensions": [".ttf", ".otf", ".woff", ".woff2"]
+    }
+  ],
+  "projects": [
+    {
+      "name": "ISENKOR",
+      "keywords": ["isenkor"]
+    },
+    {
+      "name": "GSA",
+      "keywords": ["gsa"]
+    },
+    {
+      "name": "NTB Countdown",
+      "keywords": ["ntb countdown", "phone on ntb", "ntb"]
+    },
+    {
+      "name": "First Vlog",
+      "keywords": ["first vlog"]
+    },
+    {
+      "name": "Newsletter",
+      "keywords": ["news letter", "newsletter", "lwtter"]
+    },
+    {
+      "name": "Flyer Design Concepts",
+      "keywords": ["flyer design concepts"]
+    },
+    {
+      "name": "Financials",
+      "keywords": ["financials"]
+    },
+    {
+      "name": "MetaTrader",
+      "keywords": ["metatrader", "mt5", "deriv"]
+    },
+    {
+      "name": "Adobe Premiere",
+      "keywords": ["premiere"]
+    },
+    {
+      "name": "Lightroom",
+      "keywords": ["lightroom"]
+    }
+  ]
+}

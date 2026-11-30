@@ -1,0 +1,206 @@
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT))
+
+from desktop_arranger.cli import main  # noqa: E402
+from desktop_arranger.planner import apply_plan, build_plan, undo  # noqa: E402
+from desktop_arranger.rules import ConfigError, Rules  # noqa: E402
+
+
+class RulesTests(unittest.TestCase):
+    def test_bundled_rules_load(self):
+        rules = Rules.load()
+        self.assertIn("Images", rules.root_names)
+        self.assertEqual(rules.category_for("photo.PNG"), "Images")
+        self.assertEqual(rules.category_for("doc.pdf"), "Documents")
+        self.assertEqual(rules.category_for("unknown.xyz"), "Other")
+        self.assertEqual(rules.category_for("some folder", is_dir=True), rules.directories_category)
+
+    def test_project_uses_longest_keyword(self):
+        rules = Rules.load()
+        self.assertEqual(rules.project_for("ISENKOR LOGO black.png"), "ISENKOR")
+        self.assertEqual(rules.project_for("NTB countdown_1.png"), "NTB Countdown")
+        self.assertEqual(rules.project_for("phone on NTB.af"), "NTB Countdown")
+        self.assertIsNone(rules.project_for("random file.png"))
+
+    def test_ignore_patterns(self):
+        rules = Rules.load()
+        self.assertTrue(rules.is_ignored("~$document.docx"))
+        self.assertTrue(rules.is_ignored("NTB countdown.af~lock~"))
+        self.assertTrue(rules.is_ignored("desktop.ini"))
+        self.assertFalse(rules.is_ignored("photo.png"))
+
+    def test_invalid_config_is_rejected(self):
+        with self.assertRaises(ConfigError):
+            Rules.from_dict({"categories": []})
+        with self.assertRaises(ConfigError):
+            Rules.from_dict({"categories": [{"name": "../bad", "extensions": []}]})
+        with self.assertRaises(ConfigError):
+            Rules.from_dict(
+                {
+                    "categories": [{"name": "Images", "extensions": [".png"]}],
+                    "projects": [{"name": "Images", "keywords": ["x"]}],
+                }
+            )
+
+
+class PlannerTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.workspace = Path(self.temp.name)
+        self.root = self.workspace / "Desktop"
+        self.root.mkdir()
+        self.rules = Rules.load()
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def touch(self, relative, content="x"):
+        path = self.root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+        return path
+
+    def test_plan_groups_by_type_and_project(self):
+        self.touch("ISENKOR logo.png")
+        self.touch("random photo.jpg")
+        self.touch("GSA PHOTOS/report.pdf", content="existing folder contents")
+        plan = build_plan(self.root, self.rules)
+
+        destinations = {move.source.name: move.destination for move in plan.moves}
+        self.assertEqual(destinations["ISENKOR logo.png"], self.root / "Images" / "ISENKOR" / "ISENKOR logo.png")
+        self.assertEqual(destinations["random photo.jpg"], self.root / "Images" / "random photo.jpg")
+        self.assertEqual(
+            destinations["GSA PHOTOS"], self.root / "Folders" / "GSA" / "GSA PHOTOS"
+        )
+
+    def test_plan_skips_hidden_lockfiles_and_managed_roots(self):
+        self.touch("desktop.ini")
+        self.touch("NTB countdown.af~lock~")
+        (self.root / "Images").mkdir()
+        self.touch("Images/old.png")
+        (self.root / "Projects").mkdir()
+        self.touch("Projects/.desktop-arranger.json")
+        self.touch("Projects/keep.txt")
+        self.touch("normal.png")
+
+        plan = build_plan(self.root, self.rules)
+        self.assertEqual([move.source.name for move in plan.moves], ["normal.png"])
+        reasons = {item.path.name: item.reason for item in plan.skipped}
+        self.assertEqual(reasons["desktop.ini"], "ignored by rules")
+        self.assertEqual(reasons["NTB countdown.af~lock~"], "ignored by rules")
+        self.assertEqual(reasons["Images"], "already organized")
+        self.assertEqual(reasons["Projects"], "already organized")
+
+    def test_files_only_leaves_folders(self):
+        (self.root / "Project A").mkdir()
+        self.touch("photo.png")
+        plan = build_plan(self.root, self.rules, include_folders=False)
+        self.assertEqual([move.source.name for move in plan.moves], ["photo.png"])
+
+    def test_conflict_skip_and_rename(self):
+        source = self.touch("photo.png")
+        self.touch("Images/photo.png", content="already there")
+        skipped = build_plan(self.root, self.rules, on_conflict="skip")
+        self.assertEqual(skipped.moves, [])
+        photo_skip = next(item for item in skipped.skipped if item.path.name == "photo.png")
+        self.assertEqual(photo_skip.reason, "destination exists")
+
+        renamed = build_plan(self.root, self.rules, on_conflict="rename")
+        self.assertEqual(renamed.moves[0].destination.name, "photo (2).png")
+        self.assertTrue(renamed.moves[0].renamed)
+        self.assertEqual(renamed.moves[0].source, source)
+
+    def test_apply_journals_and_undo_restores(self):
+        self.touch("ISENKOR logo.png")
+        self.touch("notes.pdf")
+        (self.root / "GSA PHOTOS").mkdir()
+        plan = build_plan(self.root, self.rules)
+
+        journal = self.workspace / "journals" / "run.json"
+        result = apply_plan(plan, journal, marker=self.rules.managed_marker)
+        self.assertTrue(result.ok, result.error)
+        self.assertEqual(len(result.moved), 3)
+        self.assertTrue((self.root / "Images" / "ISENKOR" / "ISENKOR logo.png").is_file())
+        self.assertTrue((self.root / "Documents" / "notes.pdf").is_file())
+        self.assertTrue((self.root / "Folders" / "GSA" / "GSA PHOTOS").is_dir())
+        self.assertTrue((self.root / "Images" / self.rules.managed_marker).is_file())
+
+        document = json.loads(journal.read_text(encoding="utf-8"))
+        self.assertEqual(document["status"], "completed")
+        self.assertTrue(all(entry["status"] == "moved" for entry in document["moves"]))
+
+        # A second pass is a no-op.
+        self.assertEqual(build_plan(self.root, self.rules).moves, [])
+
+        undone = undo(journal)
+        self.assertEqual(undone.problems, [])
+        self.assertEqual(len(undone.restored), 3)
+        self.assertTrue((self.root / "ISENKOR logo.png").is_file())
+        self.assertTrue((self.root / "notes.pdf").is_file())
+        self.assertTrue((self.root / "GSA PHOTOS").is_dir())
+        self.assertFalse((self.root / "Images").exists())
+
+    def test_undo_refuses_paths_outside_target(self):
+        journal = self.root / "evil.json"
+        journal.write_text(
+            json.dumps(
+                {
+                    "version": 1,
+                    "target": str(self.root),
+                    "status": "completed",
+                    "moves": [
+                        {
+                            "source": str(self.root.parent / "outside.txt"),
+                            "destination": str(self.root / "inside.txt"),
+                            "status": "moved",
+                        }
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+        result = undo(journal)
+        self.assertEqual(result.restored, [])
+        self.assertTrue(result.problems)
+
+
+class CliTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        (self.root / "ISENKOR logo.png").write_text("x", encoding="utf-8")
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_module_dry_run_json(self):
+        completed = subprocess.run(
+            [sys.executable, "-m", "desktop_arranger", str(self.root), "--json"],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        payload = json.loads(completed.stdout)
+        self.assertEqual(len(payload["moves"]), 1)
+        self.assertEqual(payload["moves"][0]["relative_destination"], "Images/ISENKOR/ISENKOR logo.png")
+        self.assertTrue((self.root / "ISENKOR logo.png").exists())
+
+    def test_main_apply_and_undo_flags(self):
+        journal = self.root / "journal.json"
+        self.assertEqual(main([str(self.root), "--apply", "--journal", str(journal)]), 0)
+        self.assertTrue((self.root / "Images" / "ISENKOR" / "ISENKOR logo.png").is_file())
+        self.assertEqual(main([str(self.root), "--undo", "--journal", str(journal)]), 0)
+        self.assertTrue((self.root / "ISENKOR logo.png").is_file())
+
+
+if __name__ == "__main__":
+    unittest.main()

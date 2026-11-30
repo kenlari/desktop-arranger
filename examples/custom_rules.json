@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "directories_category": "Project Folders",
+  "uncategorized_category": "Misc",
+  "managed_marker": ".desktop-arranger.json",
+  "ignore": [
+    "desktop.ini",
+    "Thumbs.db",
+    ".DS_Store",
+    "~$*",
+    "*.tmp",
+    "*.part"
+  ],
+  "categories": [
+    {
+      "name": "Images",
+      "extensions": [".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"]
+    },
+    {
+      "name": "Documents",
+      "extensions": [".pdf", ".docx", ".txt", ".xlsx"]
+    },
+    {
+      "name": "Design Files",
+      "extensions": [".ai", ".psd", ".prproj", ".af", ".fig"]
+    },
+    {
+      "name": "Shortcuts",
+      "extensions": [".lnk", ".url"]
+    }
+  ],
+  "projects": [
+    {
+      "name": "Client Alpha",
+      "keywords": ["client alpha", "alpha"]
+    },
+    {
+      "name": "Q3 Report",
+      "keywords": ["q3 report", "q3_report"]
+    }
+  ]
+}
