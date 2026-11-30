@@ -171,6 +171,19 @@ class PlannerTests(unittest.TestCase):
         self.assertTrue(result.problems)
 
 
+class GuiTests(unittest.TestCase):
+    def test_gui_module_imports(self):
+        # Import-only check: opening a window needs a display, which CI lacks.
+        try:
+            import tkinter
+        except ImportError:
+            self.skipTest("tkinter is not available on this Python build")
+        import desktop_arranger.gui as gui
+
+        self.assertTrue(callable(gui.main))
+        self.assertTrue(issubclass(gui.AnimatedButton, tkinter.Canvas))
+
+
 class CliTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

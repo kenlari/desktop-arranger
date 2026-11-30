@@ -27,6 +27,7 @@ classifiers = [
 
 [project.scripts]
 desktop-arranger = "desktop_arranger.cli:main"
+desktop-arranger-gui = "desktop_arranger.gui:main"
 
 [tool.setuptools.packages.find]
 include = ["desktop_arranger*"]

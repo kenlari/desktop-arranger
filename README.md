@@ -45,10 +45,25 @@ The tool targets your Desktop folder automatically (including the common OneDriv
 python -m desktop_arranger ~/Desktop
 ```
 
+## Desktop button (GUI)
+
+Prefer clicking a button? Launch the animated window:
+
+```bash
+desktop-arranger-gui
+# or, without installing:
+python -m desktop_arranger.gui
+```
+
+On Windows there is also a **Desktop Arranger** shortcut on the desktop. It opens a window showing the planned groups; click the glowing **Arrange my desktop** button, review the confirmation, and the files move with a progress animation. **Undo last run** puts everything back.
+
+The window has two options: *Leave folders where they are* and *Rename duplicates*. You can also browse to a different folder.
+
 ## Usage
 
 | Command | What it does |
 | --- | --- |
+| `desktop-arranger-gui` | Open the animated button window |
 | `desktop-arranger` | Dry run on your desktop — shows every planned move |
 | `desktop-arranger --apply` | Perform the moves and write an undo journal |
 | `desktop-arranger --undo` | Restore the most recent applied run |
