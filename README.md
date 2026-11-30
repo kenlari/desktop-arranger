@@ -1,5 +1,7 @@
 # Desktop Arranger
 
+[![tests](https://github.com/kenlari/desktop-arranger/actions/workflows/tests.yml/badge.svg)](https://github.com/kenlari/desktop-arranger/actions/workflows/tests.yml)
+
 A small, dependency-free command line tool that turns a messy desktop into a tidy set of folders. It groups loose files **by type**, then **by project**, and it can tidy existing folders too.
 
 ```text
