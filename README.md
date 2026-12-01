@@ -6,13 +6,12 @@ A small, dependency-free command line tool that turns a messy desktop into a tid
 
 ```text
 Desktop/                          Desktop/
-├── ISENKOR logo.png              ├── Images/
-├── NTB countdown.pdf             │   ├── ISENKOR/ISENKOR logo.png
-├── Premiere project.prproj   →   │   └── NTB Countdown/NTB countdown.pdf
-├── report.pdf                    ├── Design & Video Projects/Premiere project.prproj
-├── GSA PHOTOS/                   ├── Documents/report.pdf
-└── Chrome.lnk                    ├── Folders/GSA/GSA PHOTOS/
-                                  └── Chrome.lnk stays on the desktop
+├── logo.png                      ├── Images/logo.png
+├── report.pdf                    ├── Documents/report.pdf
+├── edit.prproj                →  ├── Design & Video Projects/edit.prproj
+├── notes.docx                    ├── Documents/notes.docx
+├── Old Photos/                   ├── Folders/Old Photos/
+└── Browser.lnk                   └── Browser.lnk stays on the desktop
 ```
 
 ## Features
@@ -84,14 +83,14 @@ Run `desktop-arranger --help` for the full list.
 
 ```text
 desktop-arranger 1.0.0 — DRY RUN (nothing was moved)
-Target: C:\Users\you\Desktop
+Target: <your Desktop folder>
 
   ITEM                                     GROUP                          DESTINATION
   ---------------------------------------- ------------------------------ ----------------------------------------
-  ISENKOR LOGO.png                         Images/ISENKOR                 Images/ISENKOR/ISENKOR LOGO.png
-  NTB countdown_1.png                      Images/NTB Countdown           Images/NTB Countdown/NTB countdown_1.png
-  FINANCIALS.prproj                        Design & Video Projects/...    Design & Video Projects/Financials/...
-  GSA PHOTOS                               Folders/GSA                    Folders/GSA/GSA PHOTOS
+  logo.png                                 Images                         Images/logo.png
+  report.pdf                               Documents                      Documents/report.pdf
+  edit.prproj                              Design & Video Projects        Design & Video Projects/edit.prproj
+  Old Photos                               Folders                        Folders/Old Photos
 
 Planned moves: 78
 Skipped: 5 (hidden: 3, already organized: 2)
@@ -132,8 +131,8 @@ Rules are JSON:
     { "name": "Documents", "extensions": [".pdf", ".docx"] }
   ],
   "projects": [
-    { "name": "ISENKOR", "keywords": ["isenkor"] },
-    { "name": "NTB Countdown", "keywords": ["ntb countdown", "ntb"] }
+    { "name": "Client Alpha", "keywords": ["client alpha", "alpha"] },
+    { "name": "Q3 Report", "keywords": ["q3 report", "q3_report"] }
   ]
 }
 ```
@@ -141,12 +140,12 @@ Rules are JSON:
 Notes:
 
 - Extensions are case-insensitive; `.PNG` and `.png` behave the same.
-- Keywords are case-insensitive and match `ntb_countdown`, `ntb-countdown`, and `NTB Countdown` alike.
+- Keywords are case-insensitive and match `q3_report`, `q3-report`, and `Q3 Report` alike.
 - A project name cannot contain `\` or `/` and cannot duplicate a category name.
 - Items with no matching extension go to `uncategorized_category`.
 - See [`examples/custom_rules.json`](examples/custom_rules.json) for a fuller example.
 
-The bundled rules include project keywords taken from one very messy real desktop. Replace them with your own — that is the main thing you will want to customize.
+The bundled rules include a few sample project keywords. Replace them with your own — that is the main thing you will want to customize.
 
 ## Safety
 
