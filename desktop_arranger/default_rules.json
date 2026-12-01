@@ -71,44 +71,44 @@
   ],
   "projects": [
     {
-      "name": "ISENKOR",
-      "keywords": ["isenkor"]
+      "name": "Client Alpha",
+      "keywords": ["client alpha", "alpha"]
     },
     {
-      "name": "GSA",
-      "keywords": ["gsa"]
+      "name": "Client Beta",
+      "keywords": ["client beta", "beta"]
     },
     {
-      "name": "NTB Countdown",
-      "keywords": ["ntb countdown", "phone on ntb", "ntb"]
+      "name": "Q3 Report",
+      "keywords": ["q3 report", "q3"]
     },
     {
-      "name": "First Vlog",
-      "keywords": ["first vlog"]
+      "name": "Launch Video",
+      "keywords": ["launch video"]
     },
     {
-      "name": "Newsletter",
-      "keywords": ["news letter", "newsletter", "lwtter"]
+      "name": "Monthly Update",
+      "keywords": ["monthly update", "newsletter"]
     },
     {
-      "name": "Flyer Design Concepts",
-      "keywords": ["flyer design concepts"]
+      "name": "Flyer Design",
+      "keywords": ["flyer design"]
     },
     {
-      "name": "Financials",
-      "keywords": ["financials"]
+      "name": "Budget",
+      "keywords": ["budget"]
     },
     {
-      "name": "MetaTrader",
-      "keywords": ["metatrader", "mt5", "deriv"]
+      "name": "Trading App",
+      "keywords": ["trading app"]
     },
     {
-      "name": "Adobe Premiere",
-      "keywords": ["premiere"]
+      "name": "Video Editor",
+      "keywords": ["video editor"]
     },
     {
-      "name": "Lightroom",
-      "keywords": ["lightroom"]
+      "name": "Photo Editor",
+      "keywords": ["photo editor"]
     }
   ]
 }

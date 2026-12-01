@@ -25,15 +25,15 @@ class RulesTests(unittest.TestCase):
 
     def test_project_uses_longest_keyword(self):
         rules = Rules.load()
-        self.assertEqual(rules.project_for("ISENKOR LOGO black.png"), "ISENKOR")
-        self.assertEqual(rules.project_for("NTB countdown_1.png"), "NTB Countdown")
-        self.assertEqual(rules.project_for("phone on NTB.af"), "NTB Countdown")
+        self.assertEqual(rules.project_for("Client Alpha LOGO black.png"), "Client Alpha")
+        self.assertEqual(rules.project_for("Q3 report_1.png"), "Q3 Report")
+        self.assertEqual(rules.project_for("draft Q3 report.af"), "Q3 Report")
         self.assertIsNone(rules.project_for("random file.png"))
 
     def test_ignore_patterns(self):
         rules = Rules.load()
         self.assertTrue(rules.is_ignored("~$document.docx"))
-        self.assertTrue(rules.is_ignored("NTB countdown.af~lock~"))
+        self.assertTrue(rules.is_ignored("Q3 report.af~lock~"))
         self.assertTrue(rules.is_ignored("desktop.ini"))
         self.assertFalse(rules.is_ignored("photo.png"))
 
@@ -69,21 +69,21 @@ class PlannerTests(unittest.TestCase):
         return path
 
     def test_plan_groups_by_type_and_project(self):
-        self.touch("ISENKOR logo.png")
+        self.touch("Client Alpha logo.png")
         self.touch("random photo.jpg")
-        self.touch("GSA PHOTOS/report.pdf", content="existing folder contents")
+        self.touch("Client Beta Photos/report.pdf", content="existing folder contents")
         plan = build_plan(self.root, self.rules)
 
         destinations = {move.source.name: move.destination for move in plan.moves}
-        self.assertEqual(destinations["ISENKOR logo.png"], self.root / "Images" / "ISENKOR" / "ISENKOR logo.png")
+        self.assertEqual(destinations["Client Alpha logo.png"], self.root / "Images" / "Client Alpha" / "Client Alpha logo.png")
         self.assertEqual(destinations["random photo.jpg"], self.root / "Images" / "random photo.jpg")
         self.assertEqual(
-            destinations["GSA PHOTOS"], self.root / "Folders" / "GSA" / "GSA PHOTOS"
+            destinations["Client Beta Photos"], self.root / "Folders" / "Client Beta" / "Client Beta Photos"
         )
 
     def test_plan_skips_hidden_lockfiles_and_managed_roots(self):
         self.touch("desktop.ini")
-        self.touch("NTB countdown.af~lock~")
+        self.touch("Q3 report.af~lock~")
         (self.root / "Images").mkdir()
         self.touch("Images/old.png")
         (self.root / "Projects").mkdir()
@@ -95,7 +95,7 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual([move.source.name for move in plan.moves], ["normal.png"])
         reasons = {item.path.name: item.reason for item in plan.skipped}
         self.assertEqual(reasons["desktop.ini"], "ignored by rules")
-        self.assertEqual(reasons["NTB countdown.af~lock~"], "ignored by rules")
+        self.assertEqual(reasons["Q3 report.af~lock~"], "ignored by rules")
         self.assertEqual(reasons["Images"], "already organized")
         self.assertEqual(reasons["Projects"], "already organized")
 
@@ -136,18 +136,18 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(renamed.moves[0].source, source)
 
     def test_apply_journals_and_undo_restores(self):
-        self.touch("ISENKOR logo.png")
+        self.touch("Client Alpha logo.png")
         self.touch("notes.pdf")
-        (self.root / "GSA PHOTOS").mkdir()
+        (self.root / "Client Beta Photos").mkdir()
         plan = build_plan(self.root, self.rules)
 
         journal = self.workspace / "journals" / "run.json"
         result = apply_plan(plan, journal, marker=self.rules.managed_marker)
         self.assertTrue(result.ok, result.error)
         self.assertEqual(len(result.moved), 3)
-        self.assertTrue((self.root / "Images" / "ISENKOR" / "ISENKOR logo.png").is_file())
+        self.assertTrue((self.root / "Images" / "Client Alpha" / "Client Alpha logo.png").is_file())
         self.assertTrue((self.root / "Documents" / "notes.pdf").is_file())
-        self.assertTrue((self.root / "Folders" / "GSA" / "GSA PHOTOS").is_dir())
+        self.assertTrue((self.root / "Folders" / "Client Beta" / "Client Beta Photos").is_dir())
         self.assertTrue((self.root / "Images" / self.rules.managed_marker).is_file())
 
         document = json.loads(journal.read_text(encoding="utf-8"))
@@ -160,9 +160,9 @@ class PlannerTests(unittest.TestCase):
         undone = undo(journal)
         self.assertEqual(undone.problems, [])
         self.assertEqual(len(undone.restored), 3)
-        self.assertTrue((self.root / "ISENKOR logo.png").is_file())
+        self.assertTrue((self.root / "Client Alpha logo.png").is_file())
         self.assertTrue((self.root / "notes.pdf").is_file())
-        self.assertTrue((self.root / "GSA PHOTOS").is_dir())
+        self.assertTrue((self.root / "Client Beta Photos").is_dir())
         self.assertFalse((self.root / "Images").exists())
 
     def test_apply_reports_progress_per_move(self):
@@ -231,7 +231,7 @@ class CliTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
-        (self.root / "ISENKOR logo.png").write_text("x", encoding="utf-8")
+        (self.root / "Client Alpha logo.png").write_text("x", encoding="utf-8")
 
     def tearDown(self):
         self.temp.cleanup()
@@ -247,15 +247,15 @@ class CliTests(unittest.TestCase):
         self.assertEqual(completed.returncode, 0, completed.stderr)
         payload = json.loads(completed.stdout)
         self.assertEqual(len(payload["moves"]), 1)
-        self.assertEqual(payload["moves"][0]["relative_destination"], "Images/ISENKOR/ISENKOR logo.png")
-        self.assertTrue((self.root / "ISENKOR logo.png").exists())
+        self.assertEqual(payload["moves"][0]["relative_destination"], "Images/Client Alpha/Client Alpha logo.png")
+        self.assertTrue((self.root / "Client Alpha logo.png").exists())
 
     def test_main_apply_and_undo_flags(self):
         journal = self.root / "journal.json"
         self.assertEqual(main([str(self.root), "--apply", "--journal", str(journal)]), 0)
-        self.assertTrue((self.root / "Images" / "ISENKOR" / "ISENKOR logo.png").is_file())
+        self.assertTrue((self.root / "Images" / "Client Alpha" / "Client Alpha logo.png").is_file())
         self.assertEqual(main([str(self.root), "--undo", "--journal", str(journal)]), 0)
-        self.assertTrue((self.root / "ISENKOR logo.png").is_file())
+        self.assertTrue((self.root / "Client Alpha logo.png").is_file())
 
     def test_cli_shortcut_flags(self):
         (self.root / "Chrome.lnk").write_text("x", encoding="utf-8")
@@ -273,7 +273,7 @@ class CliTests(unittest.TestCase):
 
         default_plan = plan_with()
         self.assertEqual([move["source"] for move in default_plan["moves"]], [
-            str(self.root / "ISENKOR logo.png")
+            str(self.root / "Client Alpha logo.png")
         ])
         skipped = {item["path"]: item["reason"] for item in default_plan["skipped"]}
         self.assertEqual(skipped[str(self.root / "Chrome.lnk")], "shortcut")
@@ -298,7 +298,7 @@ class CliTests(unittest.TestCase):
         self.assertEqual(completed.returncode, 0, completed.stderr)
         payload = json.loads(completed.stdout)
         self.assertEqual(len(payload["moves"]), 1)
-        self.assertTrue((self.root / "ISENKOR logo.png").exists())
+        self.assertTrue((self.root / "Client Alpha logo.png").exists())
 
 
 if __name__ == "__main__":
